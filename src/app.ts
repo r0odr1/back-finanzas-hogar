@@ -10,6 +10,7 @@ import catalogRoutes from './routes/catalog.routes';
 import monthlyIncomeRoutes from './routes/monthly-income.routes';
 import categoryRoutes from './routes/category.routes';
 import budgetRoutes from './routes/budget.routes';
+import syncRoutes from './routes/sync.routes';
 
 const app = express();
 
@@ -26,5 +27,6 @@ app.use('/api/catalogs', catalogRoutes);
 app.use('/api/monthly-incomes', monthlyIncomeRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/budgets', budgetRoutes);
+app.use('/api/sync', syncRoutes);
 
 export default app;
