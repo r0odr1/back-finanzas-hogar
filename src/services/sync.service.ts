@@ -14,6 +14,15 @@ interface SyncMovementData {
   deleted: boolean;
 }
 
+interface SyncMonthlyIncomeData {
+  householdId: string;
+  memberName: string;
+  accountName: string;
+  year: number;
+  month: number;
+  amount: number;
+}
+
 export const syncMovement = async (data: SyncMovementData) => {
   const memberName = data.memberName.trim();
   const accountName = data.accountName.trim();
@@ -132,6 +141,87 @@ export const syncMovement = async (data: SyncMovementData) => {
       externalId: true,
       source: true,
       deletedAt: true,
+    },
+  });
+};
+
+export const syncMonthlyIncome = async (data: SyncMonthlyIncomeData) => {
+  const memberName = data.memberName.trim();
+  const accountName = data.accountName.trim();
+
+  const [member, account] = await Promise.all([
+    prisma.householdMember.findFirst({
+      where: {
+        householdId: data.householdId,
+        displayName: {
+          equals: memberName,
+          mode: 'insensitive',
+        },
+        isActive: true,
+      },
+      select: {
+        id: true,
+      },
+    }),
+
+    prisma.account.findFirst({
+      where: {
+        householdId: data.householdId,
+        name: {
+          equals: accountName,
+          mode: 'insensitive',
+        },
+        isActive: true,
+      },
+      select: {
+        id: true,
+      },
+    }),
+  ]);
+
+  if (!member) {
+    throw new Error('MEMBER_NOT_FOUND');
+  }
+
+  if (!account) {
+    throw new Error('ACCOUNT_NOT_FOUND');
+  }
+
+  return prisma.monthlyIncome.upsert({
+    where: {
+      memberId_accountId_year_month: {
+        memberId: member.id,
+        accountId: account.id,
+        year: data.year,
+        month: data.month,
+      },
+    },
+    create: {
+      householdId: data.householdId,
+      memberId: member.id,
+      accountId: account.id,
+      year: data.year,
+      month: data.month,
+      amount: data.amount,
+    },
+    update: {
+      amount: data.amount,
+    },
+    select: {
+      id: true,
+      year: true,
+      month: true,
+      amount: true,
+      member: {
+        select: {
+          displayName: true,
+        },
+      },
+      account: {
+        select: {
+          name: true,
+        },
+      },
     },
   });
 };
