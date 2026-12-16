@@ -33,58 +33,98 @@ export const getMonthlyIncomes = async (data: GetMonthlyIncomesData) => {
     throw new Error('NOT_HOUSEHOLD_MEMBER');
   }
 
-  const incomes = await prisma.monthlyIncome.findMany({
-    where: {
-      householdId: data.householdId,
-      year: data.year,
-      month: data.month,
-    },
-    select: {
-      id: true,
-      year: true,
-      month: true,
-      amount: true,
-      createdAt: true,
-      updatedAt: true,
-      member: {
-        select: {
-          id: true,
-          displayName: true,
-        },
+  const startDate = new Date(Date.UTC(data.year, data.month - 1, 1));
+  const endDate = new Date(Date.UTC(data.year, data.month, 1));
+
+  const [incomes, entries] = await Promise.all([
+    prisma.monthlyIncome.findMany({
+      where: {
+        householdId: data.householdId,
+        year: data.year,
+        month: data.month,
       },
-      account: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-    },
-    orderBy: [
-      {
+      select: {
+        id: true,
+        year: true,
+        month: true,
+        amount: true,
+        createdAt: true,
+        updatedAt: true,
         member: {
-          displayName: 'asc',
+          select: {
+            id: true,
+            displayName: true,
+          },
         },
-      },
-      {
         account: {
-          name: 'asc',
+          select: {
+            id: true,
+            name: true,
+          },
         },
       },
-    ],
-  });
+      orderBy: [
+        {
+          member: {
+            displayName: 'asc',
+          },
+        },
+        {
+          account: {
+            name: 'asc',
+          },
+        },
+      ],
+    }),
+
+    prisma.monthlyIncomeEntry.findMany({
+      where: {
+        householdId: data.householdId,
+        occurredAt: {
+          gte: startDate,
+          lt: endDate,
+        },
+      },
+      select: {
+        id: true,
+        externalId: true,
+        amount: true,
+        occurredAt: true,
+        source: true,
+        member: {
+          select: {
+            id: true,
+            displayName: true,
+          },
+        },
+        account: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        occurredAt: 'desc',
+      },
+    }),
+  ]);
 
   const monthlyIncomes = incomes.map((income) => ({
     ...income,
     amount: Number(income.amount),
   }));
 
-  const total = monthlyIncomes.reduce(
-    (sum, income) => sum + income.amount,
-    0,
-  );
+  const monthlyIncomeEntries = entries.map((entry) => ({
+    ...entry,
+    amount: Number(entry.amount),
+  }));
+
+  const total = monthlyIncomes.reduce((sum, income) => sum + income.amount, 0);
 
   return {
     incomes: monthlyIncomes,
+    entries: monthlyIncomeEntries,
     total,
   };
 };

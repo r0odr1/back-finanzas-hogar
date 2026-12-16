@@ -23,6 +23,15 @@ interface SyncMonthlyIncomeData {
   amount: number;
 }
 
+interface SyncMonthlyIncomeEntryData {
+  externalId: string;
+  householdId: string;
+  memberName: string;
+  accountName: string;
+  amount: number;
+  occurredAt: Date;
+}
+
 export const syncMovement = async (data: SyncMovementData) => {
   const memberName = data.memberName.trim();
   const accountName = data.accountName.trim();
@@ -222,6 +231,79 @@ export const syncMonthlyIncome = async (data: SyncMonthlyIncomeData) => {
           name: true,
         },
       },
+    },
+  });
+};
+
+export const syncMonthlyIncomeEntry = async (data: SyncMonthlyIncomeEntryData) => {
+  const memberName = data.memberName.trim();
+  const accountName = data.accountName.trim();
+
+  const [member, account] = await Promise.all([
+    prisma.householdMember.findFirst({
+      where: {
+        householdId: data.householdId,
+        displayName: {
+          equals: memberName,
+          mode: 'insensitive',
+        },
+        isActive: true,
+      },
+      select: {
+        id: true,
+      },
+    }),
+
+    prisma.account.findFirst({
+      where: {
+        householdId: data.householdId,
+        name: {
+          equals: accountName,
+          mode: 'insensitive',
+        },
+        isActive: true,
+      },
+      select: {
+        id: true,
+      },
+    }),
+  ]);
+
+  if (!member) {
+    throw new Error('MEMBER_NOT_FOUND');
+  }
+
+  if (!account) {
+    throw new Error('ACCOUNT_NOT_FOUND');
+  }
+
+  return prisma.monthlyIncomeEntry.upsert({
+    where: {
+      externalId: data.externalId,
+    },
+    create: {
+      externalId: data.externalId,
+      householdId: data.householdId,
+      memberId: member.id,
+      accountId: account.id,
+      amount: data.amount,
+      occurredAt: data.occurredAt,
+      source: 'TELEGRAM',
+    },
+    update: {
+      householdId: data.householdId,
+      memberId: member.id,
+      accountId: account.id,
+      amount: data.amount,
+      occurredAt: data.occurredAt,
+      source: 'TELEGRAM',
+    },
+    select: {
+      id: true,
+      externalId: true,
+      amount: true,
+      occurredAt: true,
+      source: true,
     },
   });
 };

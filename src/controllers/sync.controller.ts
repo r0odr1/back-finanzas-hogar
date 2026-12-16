@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { syncMonthlyIncome, syncMovement } from '../services/sync.service';
+import { syncMonthlyIncome, syncMonthlyIncomeEntry, syncMovement } from '../services/sync.service';
 
 export const movement = async (req: Request, res: Response) => {
   try {
@@ -211,6 +211,96 @@ export const monthlyIncome = async (req: Request, res: Response) => {
     }
 
     console.error('Error sincronizando ingreso mensual:', error);
+
+    return res.status(500).json({
+      message: 'Error interno del servidor.',
+    });
+  }
+};
+
+export const monthlyIncomeEntry = async (req: Request, res: Response) => {
+  try {
+    const {
+      externalId,
+      householdId,
+      memberName,
+      accountName,
+      amount,
+      occurredAt,
+    } = req.body;
+
+    if (typeof externalId !== 'string' || !externalId.trim()) {
+      return res.status(400).json({
+        message: 'externalId inválido.',
+      });
+    }
+
+    if (typeof householdId !== 'string' || !householdId) {
+      return res.status(400).json({
+        message: 'Hogar inválido.',
+      });
+    }
+
+    if (typeof memberName !== 'string' || !memberName.trim()) {
+      return res.status(400).json({
+        message: 'Persona inválida.',
+      });
+    }
+
+    if (typeof accountName !== 'string' || !accountName.trim()) {
+      return res.status(400).json({
+        message: 'Cuenta inválida.',
+      });
+    }
+
+    const numericAmount = Number(amount);
+
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({
+        message: 'Valor inválido.',
+      });
+    }
+
+    const entryDate = new Date(occurredAt);
+
+    if (!occurredAt || Number.isNaN(entryDate.getTime())) {
+      return res.status(400).json({
+        message: 'Fecha inválida.',
+      });
+    }
+
+    const result = await syncMonthlyIncomeEntry({
+      externalId: externalId.trim(),
+      householdId,
+      memberName: memberName.trim(),
+      accountName: accountName.trim(),
+      amount: numericAmount,
+      occurredAt: entryDate,
+    });
+
+    return res.status(200).json({
+      message: 'Ingreso mensual registrado en historial.',
+      entry: {
+        ...result,
+        amount: Number(result.amount),
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'MEMBER_NOT_FOUND') {
+        return res.status(400).json({
+          message: 'No encontré la persona indicada dentro del hogar.',
+        });
+      }
+
+      if (error.message === 'ACCOUNT_NOT_FOUND') {
+        return res.status(400).json({
+          message: 'No encontré la cuenta indicada dentro del hogar.',
+        });
+      }
+    }
+
+    console.error('Error sincronizando historial de ingreso mensual:', error);
 
     return res.status(500).json({
       message: 'Error interno del servidor.',

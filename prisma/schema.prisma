@@ -80,15 +80,16 @@ model Household {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members        HouseholdMember[]
-  accounts       Account[]
-  categories     Category[]
-  movements      Movement[]
-  monthlyIncomes MonthlyIncome[]
-  budgets        Budget[]
-  alerts         Alert[]
-  closures       MonthlyClosure[]
-  auditLogs      AuditLog[]
+  members              HouseholdMember[]
+  accounts             Account[]
+  categories           Category[]
+  movements            Movement[]
+  monthlyIncomes       MonthlyIncome[]
+  monthlyIncomeEntries MonthlyIncomeEntry[]
+  budgets              Budget[]
+  alerts               Alert[]
+  closures             MonthlyClosure[]
+  auditLogs            AuditLog[]
 }
 
 model HouseholdMember {
@@ -101,11 +102,12 @@ model HouseholdMember {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
-  movements      Movement[]
-  monthlyIncomes MonthlyIncome[]
-  budgets        Budget[]
+  household            Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user                 User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  movements            Movement[]
+  monthlyIncomes       MonthlyIncome[]
+  monthlyIncomeEntries MonthlyIncomeEntry[]
+  budgets              Budget[]
 
   @@unique([householdId, userId])
   @@unique([householdId, displayName])
@@ -120,9 +122,10 @@ model Account {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  movements      Movement[]
-  monthlyIncomes MonthlyIncome[]
+  household            Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  movements            Movement[]
+  monthlyIncomes       MonthlyIncome[]
+  monthlyIncomeEntries MonthlyIncomeEntry[]
 
   @@unique([householdId, name])
   @@index([householdId])
@@ -145,25 +148,25 @@ model Category {
 }
 
 model Movement {
-  id String @id @default(uuid())
-  externalId String? @unique
+  id          String         @id @default(uuid())
+  externalId  String?        @unique
   householdId String
-  memberId String
-  accountId String
-  categoryId String?
-  type MovementType
-  source MovementSource @default(APP)
-  amount Decimal @db.Decimal(14, 2)
+  memberId    String
+  accountId   String
+  categoryId  String?
+  type        MovementType
+  source      MovementSource @default(APP)
+  amount      Decimal        @db.Decimal(14, 2)
   description String
-  occurredAt DateTime
-  deletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  occurredAt  DateTime
+  deletedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
-  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
-  member HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  account Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  household Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  member    HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  account   Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category  Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@index([householdId, occurredAt])
   @@index([memberId, occurredAt])
@@ -188,6 +191,27 @@ model MonthlyIncome {
 
   @@unique([memberId, accountId, year, month])
   @@index([householdId, year, month])
+}
+
+model MonthlyIncomeEntry {
+  id          String         @id @default(uuid())
+  externalId  String         @unique
+  householdId String
+  memberId    String
+  accountId   String
+  amount      Decimal        @db.Decimal(14, 2)
+  occurredAt  DateTime
+  source      MovementSource @default(TELEGRAM)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  household Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  member    HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  account   Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, occurredAt])
+  @@index([memberId, occurredAt])
+  @@index([accountId, occurredAt])
 }
 
 model Budget {
