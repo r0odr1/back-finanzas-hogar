@@ -64,13 +64,13 @@ export const getMovements = async (data: GetMovementsData) => {
   const movements = await prisma.movement.findMany({
     where: {
       householdId: data.householdId,
-      memberId: membership.id,
       deletedAt: null,
       occurredAt: {
         gte: startDate,
         lt: endDate,
       },
       ...(data.type ? { type: data.type } : {}),
+      ...(data.memberId ? { memberId: data.memberId } : {}),
       ...(data.accountId ? { accountId: data.accountId } : {}),
       ...(data.categoryId ? { categoryId: data.categoryId } : {}),
     },
