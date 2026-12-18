@@ -1,4 +1,3 @@
-import './types/express';
 import express from 'express';
 import cors from 'cors';
 import healthRoutes from './routes/health.routes';
