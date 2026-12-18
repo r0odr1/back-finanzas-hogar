@@ -40,6 +40,7 @@ export const getMonthlyIncomes = async (data: GetMonthlyIncomesData) => {
     prisma.monthlyIncome.findMany({
       where: {
         householdId: data.householdId,
+        memberId: membership.id,
         year: data.year,
         month: data.month,
       },
@@ -80,6 +81,7 @@ export const getMonthlyIncomes = async (data: GetMonthlyIncomesData) => {
     prisma.monthlyIncomeEntry.findMany({
       where: {
         householdId: data.householdId,
+        memberId: membership.id,
         occurredAt: {
           gte: startDate,
           lt: endDate,
@@ -145,33 +147,16 @@ export const saveMonthlyIncome = async (data: SaveMonthlyIncomeData) => {
     throw new Error('NOT_HOUSEHOLD_MEMBER');
   }
 
-  const [member, account] = await Promise.all([
-    prisma.householdMember.findFirst({
-      where: {
-        id: data.memberId,
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-      },
-    }),
-
-    prisma.account.findFirst({
-      where: {
-        id: data.accountId,
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-      },
-    }),
-  ]);
-
-  if (!member) {
-    throw new Error('MEMBER_NOT_FOUND');
-  }
+  const account = await prisma.account.findFirst({
+    where: {
+      id: data.accountId,
+      householdId: data.householdId,
+      isActive: true,
+    },
+    select: {
+      id: true,
+    },
+  });
 
   if (!account) {
     throw new Error('ACCOUNT_NOT_FOUND');
@@ -180,7 +165,7 @@ export const saveMonthlyIncome = async (data: SaveMonthlyIncomeData) => {
   const existingIncome = await prisma.monthlyIncome.findUnique({
     where: {
       memberId_accountId_year_month: {
-        memberId: data.memberId,
+        memberId: requester.id,
         accountId: data.accountId,
         year: data.year,
         month: data.month,
@@ -196,7 +181,7 @@ export const saveMonthlyIncome = async (data: SaveMonthlyIncomeData) => {
     const income = await tx.monthlyIncome.upsert({
       where: {
         memberId_accountId_year_month: {
-          memberId: data.memberId,
+          memberId: requester.id,
           accountId: data.accountId,
           year: data.year,
           month: data.month,
@@ -204,7 +189,7 @@ export const saveMonthlyIncome = async (data: SaveMonthlyIncomeData) => {
       },
       create: {
         householdId: data.householdId,
-        memberId: data.memberId,
+        memberId: requester.id,
         accountId: data.accountId,
         year: data.year,
         month: data.month,
@@ -248,7 +233,7 @@ export const saveMonthlyIncome = async (data: SaveMonthlyIncomeData) => {
             }
           : undefined,
         afterData: {
-          memberId: data.memberId,
+          memberId: requester.id,
           accountId: data.accountId,
           year: data.year,
           month: data.month,

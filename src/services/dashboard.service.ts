@@ -15,6 +15,8 @@ export const getMonthlySummary = async (data: MonthlySummaryData) => {
       isActive: true,
     },
     select: {
+      id: true,
+      displayName: true,
       household: {
         select: {
           id: true,
@@ -31,10 +33,11 @@ export const getMonthlySummary = async (data: MonthlySummaryData) => {
   const startDate = new Date(Date.UTC(data.year, data.month - 1, 1));
   const endDate = new Date(Date.UTC(data.year, data.month, 1));
 
-  const [monthlyIncome, extraIncome, expenses, members, categoryExpenses] = await Promise.all([
+  const [monthlyIncome, extraIncome, expenses, categoryExpenses] = await Promise.all([
     prisma.monthlyIncome.aggregate({
       where: {
         householdId: data.householdId,
+        memberId: membership.id,
         year: data.year,
         month: data.month,
       },
@@ -46,6 +49,7 @@ export const getMonthlySummary = async (data: MonthlySummaryData) => {
     prisma.movement.aggregate({
       where: {
         householdId: data.householdId,
+        memberId: membership.id,
         type: 'INCOME',
         deletedAt: null,
         occurredAt: {
@@ -61,6 +65,7 @@ export const getMonthlySummary = async (data: MonthlySummaryData) => {
     prisma.movement.aggregate({
       where: {
         householdId: data.householdId,
+        memberId: membership.id,
         type: 'EXPENSE',
         deletedAt: null,
         occurredAt: {
@@ -73,24 +78,11 @@ export const getMonthlySummary = async (data: MonthlySummaryData) => {
       },
     }),
 
-    prisma.householdMember.findMany({
-      where: {
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        displayName: true,
-      },
-      orderBy: {
-        createdAt: 'asc',
-      },
-    }),
-
     prisma.movement.groupBy({
       by: ['categoryId'],
       where: {
         householdId: data.householdId,
+        memberId: membership.id,
         type: 'EXPENSE',
         deletedAt: null,
         categoryId: {
@@ -139,87 +131,32 @@ const topCategories = categoryExpenses
   .sort((a, b) => b.total - a.total)
   .slice(0, 5);
 
-  const membersSummary = await Promise.all(
-    members.map(async (member) => {
-      const [baseIncome, extraIncomeMember, expensesMember] = await Promise.all([
-        prisma.monthlyIncome.aggregate({
-          where: {
-            householdId: data.householdId,
-            memberId: member.id,
-            year: data.year,
-            month: data.month,
-          },
-          _sum: {
-            amount: true,
-          },
-        }),
-
-        prisma.movement.aggregate({
-          where: {
-            householdId: data.householdId,
-            memberId: member.id,
-            type: 'INCOME',
-            deletedAt: null,
-            occurredAt: {
-              gte: startDate,
-              lt: endDate,
-            },
-          },
-          _sum: {
-            amount: true,
-          },
-        }),
-
-        prisma.movement.aggregate({
-          where: {
-            householdId: data.householdId,
-            memberId: member.id,
-            type: 'EXPENSE',
-            deletedAt: null,
-            occurredAt: {
-              gte: startDate,
-              lt: endDate,
-            },
-          },
-          _sum: {
-            amount: true,
-          },
-        }),
-      ]);
-
-      const baseIncomeTotal = Number(baseIncome._sum.amount ?? 0);
-      const extraIncomeTotal = Number(extraIncomeMember._sum.amount ?? 0);
-      const expenseTotal = Number(expensesMember._sum.amount ?? 0);
-      const incomeTotal = baseIncomeTotal + extraIncomeTotal;
-      const balanceTotal = incomeTotal - expenseTotal;
-
-      return {
-        id: member.id,
-        displayName: member.displayName,
-        income: {
-          base: baseIncomeTotal,
-          extra: extraIncomeTotal,
-          total: incomeTotal,
-        },
-        expenses: {
-          total: expenseTotal,
-        },
-        balance: {
-          total: balanceTotal,
-        },
-      };
-    }),
-  );
-
   const baseIncomeTotal = Number(monthlyIncome._sum.amount ?? 0);
   const extraIncomeTotal = Number(extraIncome._sum.amount ?? 0);
   const expenseTotal = Number(expenses._sum.amount ?? 0);
 
   const incomeTotal = baseIncomeTotal + extraIncomeTotal;
   const balanceTotal = incomeTotal - expenseTotal;
+
   const usagePercentage = incomeTotal > 0
     ? Number(((expenseTotal / incomeTotal) * 100).toFixed(2))
     : 0;
+
+  const memberSummary = {
+    id: membership.id,
+    displayName: membership.displayName,
+    income: {
+      base: baseIncomeTotal,
+      extra: extraIncomeTotal,
+      total: incomeTotal,
+    },
+    expenses: {
+      total: expenseTotal,
+    },
+    balance: {
+      total: balanceTotal,
+    },
+  };
 
   return {
     household: membership.household,
@@ -239,7 +176,7 @@ const topCategories = categoryExpenses
       total: balanceTotal,
     },
     usagePercentage,
-    members: membersSummary,
+    members: [memberSummary],
     topCategories,
   };
 };

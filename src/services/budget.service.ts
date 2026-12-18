@@ -55,6 +55,15 @@ export const getBudgets = async (data: GetBudgetsData) => {
       householdId: data.householdId,
       year: data.year,
       month: data.month,
+      OR: [
+        {
+          scope: 'HOUSEHOLD',
+        },
+        {
+          scope: 'MEMBER',
+          memberId: membership.id,
+        },
+      ],
     },
     select: {
       id: true,
@@ -123,38 +132,19 @@ export const createBudget = async (data: CreateBudgetData) => {
     throw new Error('NOT_HOUSEHOLD_MEMBER');
   }
 
-  const [category, member] = await Promise.all([
-    prisma.category.findFirst({
-      where: {
-        id: data.categoryId,
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-      },
-    }),
-
-    data.scope === 'MEMBER' && data.memberId
-      ? prisma.householdMember.findFirst({
-          where: {
-            id: data.memberId,
-            householdId: data.householdId,
-            isActive: true,
-          },
-          select: {
-            id: true,
-          },
-        })
-      : Promise.resolve(null),
-  ]);
+  const category = await prisma.category.findFirst({
+    where: {
+      id: data.categoryId,
+      householdId: data.householdId,
+      isActive: true,
+    },
+    select: {
+      id: true,
+    },
+  });
 
   if (!category) {
     throw new Error('CATEGORY_NOT_FOUND');
-  }
-
-  if (data.scope === 'MEMBER' && !member) {
-    throw new Error('MEMBER_NOT_FOUND');
   }
 
   const existingBudget = await prisma.budget.findFirst({
@@ -164,7 +154,7 @@ export const createBudget = async (data: CreateBudgetData) => {
       scope: data.scope,
       memberId:
         data.scope === 'MEMBER'
-          ? data.memberId || null
+          ? membership.id
           : null,
       year: data.year,
       month: data.month,
@@ -184,7 +174,7 @@ export const createBudget = async (data: CreateBudgetData) => {
         householdId: data.householdId,
         memberId:
           data.scope === 'MEMBER'
-            ? data.memberId || null
+            ? membership.id
             : null,
         categoryId: data.categoryId,
         scope: data.scope,
@@ -225,7 +215,7 @@ export const createBudget = async (data: CreateBudgetData) => {
         afterData: {
           memberId:
             data.scope === 'MEMBER'
-              ? data.memberId || null
+              ? membership.id
               : null,
           categoryId: data.categoryId,
           scope: data.scope,
@@ -263,6 +253,15 @@ export const updateBudget = async (data: UpdateBudgetData) => {
     where: {
       id: data.budgetId,
       householdId: data.householdId,
+       OR: [
+        {
+          scope: 'HOUSEHOLD',
+        },
+        {
+          scope: 'MEMBER',
+          memberId: membership.id,
+        },
+      ],
     },
     select: {
       id: true,
@@ -279,38 +278,19 @@ export const updateBudget = async (data: UpdateBudgetData) => {
     throw new Error('BUDGET_NOT_FOUND');
   }
 
-  const [category, member] = await Promise.all([
-    prisma.category.findFirst({
-      where: {
-        id: data.categoryId,
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-      },
-    }),
-
-    data.scope === 'MEMBER' && data.memberId
-      ? prisma.householdMember.findFirst({
-          where: {
-            id: data.memberId,
-            householdId: data.householdId,
-            isActive: true,
-          },
-          select: {
-            id: true,
-          },
-        })
-      : Promise.resolve(null),
-  ]);
+  const category = await prisma.category.findFirst({
+    where: {
+      id: data.categoryId,
+      householdId: data.householdId,
+      isActive: true,
+    },
+    select: {
+      id: true,
+    },
+  });
 
   if (!category) {
     throw new Error('CATEGORY_NOT_FOUND');
-  }
-
-  if (data.scope === 'MEMBER' && !member) {
-    throw new Error('MEMBER_NOT_FOUND');
   }
 
   const duplicatedBudget = await prisma.budget.findFirst({
@@ -320,7 +300,7 @@ export const updateBudget = async (data: UpdateBudgetData) => {
       scope: data.scope,
       memberId:
         data.scope === 'MEMBER'
-          ? data.memberId || null
+          ? membership.id
           : null,
       year: currentBudget.year,
       month: currentBudget.month,
@@ -345,7 +325,7 @@ export const updateBudget = async (data: UpdateBudgetData) => {
       data: {
         memberId:
           data.scope === 'MEMBER'
-            ? data.memberId || null
+            ? membership.id
             : null,
         categoryId: data.categoryId,
         scope: data.scope,
@@ -390,7 +370,7 @@ export const updateBudget = async (data: UpdateBudgetData) => {
         afterData: {
           memberId:
             data.scope === 'MEMBER'
-              ? data.memberId || null
+              ? membership.id
               : null,
           categoryId: data.categoryId,
           scope: data.scope,
@@ -426,6 +406,15 @@ export const deleteBudget = async (data: DeleteBudgetData) => {
     where: {
       id: data.budgetId,
       householdId: data.householdId,
+      OR: [
+        {
+          scope: 'HOUSEHOLD',
+        },
+        {
+          scope: 'MEMBER',
+          memberId: membership.id,
+        },
+      ],
     },
     select: {
       id: true,

@@ -14,6 +14,7 @@ export const getMovementCatalogs = async (data: GetMovementCatalogsData) => {
     },
     select: {
       id: true,
+      displayName: true,
     },
   });
 
@@ -21,21 +22,7 @@ export const getMovementCatalogs = async (data: GetMovementCatalogsData) => {
     throw new Error('NOT_HOUSEHOLD_MEMBER');
   }
 
-  const [members, accounts, categories] = await Promise.all([
-    prisma.householdMember.findMany({
-      where: {
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        displayName: true,
-      },
-      orderBy: {
-        createdAt: 'asc',
-      },
-    }),
-
+  const [accounts, categories] = await Promise.all([
     prisma.account.findMany({
       where: {
         householdId: data.householdId,
@@ -66,7 +53,12 @@ export const getMovementCatalogs = async (data: GetMovementCatalogsData) => {
   ]);
 
   return {
-    members,
+    members: [
+      {
+        id: membership.id,
+        displayName: membership.displayName,
+      },
+    ],
     accounts,
     categories,
   };

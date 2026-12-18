@@ -64,13 +64,13 @@ export const getMovements = async (data: GetMovementsData) => {
   const movements = await prisma.movement.findMany({
     where: {
       householdId: data.householdId,
+      memberId: membership.id,
       deletedAt: null,
       occurredAt: {
         gte: startDate,
         lt: endDate,
       },
       ...(data.type ? { type: data.type } : {}),
-      ...(data.memberId ? { memberId: data.memberId } : {}),
       ...(data.accountId ? { accountId: data.accountId } : {}),
       ...(data.categoryId ? { categoryId: data.categoryId } : {}),
     },
@@ -141,18 +141,8 @@ export const createMovement = async (data: CreateMovementData) => {
     throw new Error('NOT_HOUSEHOLD_MEMBER');
   }
 
-  const [member, account, category] = await Promise.all([
-    prisma.householdMember.findFirst({
-      where: {
-        id: data.memberId,
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-      },
-    }),
-
+  const [account, category] = await Promise.all([
+   
     prisma.account.findFirst({
       where: {
         id: data.accountId,
@@ -178,10 +168,6 @@ export const createMovement = async (data: CreateMovementData) => {
       : Promise.resolve(null),
   ]);
 
-  if (!member) {
-    throw new Error('MEMBER_NOT_FOUND');
-  }
-
   if (!account) {
     throw new Error('ACCOUNT_NOT_FOUND');
   }
@@ -193,7 +179,7 @@ export const createMovement = async (data: CreateMovementData) => {
   const movement = await prisma.movement.create({
     data: {
       householdId: data.householdId,
-      memberId: data.memberId,
+      memberId: requester.id,
       accountId: data.accountId,
       categoryId: data.categoryId || null,
       type: data.type,
@@ -257,6 +243,7 @@ export const updateMovement = async (data: UpdateMovementData) => {
     where: {
       id: data.movementId,
       householdId: data.householdId,
+      memberId: requester.id,
       deletedAt: null,
     },
     select: {
@@ -275,17 +262,7 @@ export const updateMovement = async (data: UpdateMovementData) => {
     throw new Error('MOVEMENT_NOT_FOUND');
   }
 
-  const [member, account, category] = await Promise.all([
-    prisma.householdMember.findFirst({
-      where: {
-        id: data.memberId,
-        householdId: data.householdId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-      },
-    }),
+  const [account, category] = await Promise.all([
 
     prisma.account.findFirst({
       where: {
@@ -312,10 +289,6 @@ export const updateMovement = async (data: UpdateMovementData) => {
       : Promise.resolve(null),
   ]);
 
-  if (!member) {
-    throw new Error('MEMBER_NOT_FOUND');
-  }
-
   if (!account) {
     throw new Error('ACCOUNT_NOT_FOUND');
   }
@@ -330,7 +303,7 @@ export const updateMovement = async (data: UpdateMovementData) => {
         id: data.movementId,
       },
       data: {
-        memberId: data.memberId,
+        memberId: requester.id,
         accountId: data.accountId,
         categoryId: data.categoryId || null,
         type: data.type,
@@ -384,7 +357,7 @@ export const updateMovement = async (data: UpdateMovementData) => {
           occurredAt: currentMovement.occurredAt.toISOString(),
         },
         afterData: {
-          memberId: data.memberId,
+          memberId: requester.id,
           accountId: data.accountId,
           categoryId: data.categoryId || null,
           type: data.type,
@@ -422,6 +395,7 @@ export const deleteMovement = async (data: DeleteMovementData) => {
     where: {
       id: data.movementId,
       householdId: data.householdId,
+      memberId: requester.id,
       deletedAt: null,
     },
     select: {
